@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { paths } from "../../test/issues";
 import { SourceManifest } from "./manifest";
 import { Context } from "./query";
 
@@ -17,10 +18,6 @@ const MANIFEST = {
   presets: [{ id: "recent", name: "Recent", order: 0, sort: "created,desc" }],
   settings: [{ type: "text", id: "serverURL", name: "Server address" }],
 };
-
-function paths(result: { error?: { issues: { path: PropertyKey[] }[] } }): string[] {
-  return (result.error?.issues ?? []).map((issue) => issue.path.join("."));
-}
 
 function withHeaders(headers: unknown, settings: unknown[] = []) {
   return SourceManifest.safeParse({
