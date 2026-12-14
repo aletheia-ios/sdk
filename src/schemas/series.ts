@@ -3,10 +3,17 @@ import { Classification, LanguageCode, Publication } from "./enums";
 import { Recipe } from "./recipe";
 import { epochMs, headerName } from "./scalars";
 
-const ImageHeaders = z.record(headerName, z.string()).meta({
-  description:
-    "Sent with this image only: over the manifest's headers for its kind, under the captured login. Literal values, with no ${settingId} placeholders.",
-});
+const ImageHeaders = z
+  .record(
+    headerName,
+    z.string().refine((value) => !value.includes("${"), {
+      error: "image headers are literal; ${settingId} works only in the manifest's headers",
+    }),
+  )
+  .meta({
+    description:
+      "Sent with this image only: over the manifest's headers for its kind, under the captured login. Literal values, with no ${settingId} placeholders.",
+  });
 
 /** A cover that needs its own headers or a recipe. */
 export const CoverURL = z
