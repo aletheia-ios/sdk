@@ -76,3 +76,15 @@ test("the auth json schema lists the wall", async () => {
   expect(schema.$defs.AuthSpec.properties.wall.enum).toEqual(["challenge", "login"]);
   expect(schema.$defs.AuthSpec.properties.wall.description).toMatch(LOGIN_WALL_DESCRIPTION);
 });
+
+test("the page schema documents recipes and per-image headers", async () => {
+  // arrange
+  const subpath = "json-schema/page.json";
+
+  // act
+  const schema = JSON.parse(await published(subpath));
+
+  // assert
+  expect(schema.properties.recipe.description).toMatch(/in order/i);
+  expect(schema.properties.headers.description).toMatch(/this image only/i);
+});
