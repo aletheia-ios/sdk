@@ -24,6 +24,7 @@ responses.
   - [`schemas` and `json-schema`](#aletheia-iossdkschemas-and-json-schema)
 - [A package](#a-package)
 - [Settings](#settings)
+- [Page and cover images](#page-and-cover-images)
 - [The runtime](#the-runtime)
 - [Development](#development)
 - [Related](#related)
@@ -47,7 +48,7 @@ There is no root export. Import the subpath you need:
 | `@aletheia-ios/sdk/host` | the bridge to the app: `fetchJSON`, `fetchText`, `request`, `parseHTML`, `markdown` | yes, about 0.7 kB |
 | `@aletheia-ios/sdk/utils` | date parsers, byte codecs, query encoding, `allowsAdult`, `SourceError` | yes, only what you use |
 | `@aletheia-ios/sdk/schemas` | the same contract as Zod schemas, for tooling that validates package files | no, never import this from a source |
-| `@aletheia-ios/sdk/json-schema/*` | JSON Schema for `source.json`, `filters.json`, `auth.json`, `index.json` | no, for your editor |
+| `@aletheia-ios/sdk/json-schema/*` | JSON Schema for `source.json`, `filters.json`, `auth.json`, `index.json`, `page.json` | no, for your editor |
 
 ## Quick start
 
@@ -250,6 +251,91 @@ the checklist. Its id cannot be used as a `${placeholder}`.
   "default": [],
   "max": 2,
   "description": "Series in these genres are hidden from browse and search."
+}
+```
+
+## Page and cover images
+
+Three things change how the app fetches an image: its own headers, a recipe for its bytes, and a
+rate limit of its own for page images.
+
+### Per-image headers
+
+A `PageURL` from `content` may carry `headers`, and so may a cover object (`{ "url", "headers" }`).
+They are sent with that image only, over the manifest's headers for its kind and under the
+captured login. Values are literal: a `${settingId}` placeholder is not filled in for an image.
+A cover may still be a plain URL string.
+
+```json
+{
+  "index": 0,
+  "url": "https://img.example.com/1/001.jpg",
+  "headers": { "Referer": "https://example.com/" }
+}
+```
+
+### Recipes
+
+Some sites scramble or encrypt their images. A recipe tells the app how to restore one: a list of
+steps it runs on the image's bytes, in order, before it shows or stores the image. Byte steps
+(`xor`, `decrypt`) come first, and at most one `tiles` step comes last. The app rejects a page
+with a step it does not know rather than show it scrambled.
+
+| Step | Fields | What it does |
+|---|---|---|
+| `xor` | `key`, `encoding` | XORs the body with `key`, repeated over the whole body, byte by byte |
+| `decrypt` | `cipher`, `key`, `iv`, `padding`, `encoding` | decrypts the body |
+| `tiles` | `cols`, `rows`, `order`, `gutter` | reassembles an image cut into a grid of shuffled tiles |
+
+For `decrypt`:
+
+- `cipher` is one of `aes-cbc`, `aes-ecb`, `aes-ctr`, `aes-gcm` or `chacha20-poly1305`.
+- `key` is the raw key, not a password: 16, 24 or 32 bytes for AES, 32 for ChaCha20.
+- `iv` is 16 bytes for `aes-cbc` and `aes-ctr`, 12 for `aes-gcm` and `chacha20-poly1305`, and none
+  for `aes-ecb`. When you omit it, the app reads the iv from the start of the body.
+- For `aes-gcm` and `chacha20-poly1305` the 16-byte tag is the last 16 bytes of the body, and there
+  is no additional data.
+- `padding` is `pkcs7` (the default) or `none`. It applies only to `aes-cbc` and `aes-ecb`.
+- `encoding` is `hex` (the default) or `base64` (standard alphabet, padded). It applies to `key`
+  and `iv`.
+
+For `tiles`:
+
+- `order[i]` is the original position of the tile at scrambled position `i`, counting left to
+  right, then top to bottom. It uses each position from 0 to `cols × rows − 1` exactly once.
+- `gutter` is the number of pixels between adjacent tiles in the scrambled image, the same across
+  and down. There is none at the outer edge, and it defaults to 0.
+- Each tile is `(width − gutter × (cols − 1)) / cols` pixels wide and
+  `(height − gutter × (rows − 1)) / rows` high, rounded down. Any remainder at the right and
+  bottom edges is cropped.
+
+This page decrypts an AES-CBC image and then reassembles it from a 2×2 grid:
+
+```json
+{
+  "index": 4,
+  "url": "https://img.example.com/1/005.bin",
+  "recipe": [
+    {
+      "type": "decrypt",
+      "cipher": "aes-cbc",
+      "key": "00112233445566778899aabbccddeeff",
+      "iv": "0102030405060708090a0b0c0d0e0f10"
+    },
+    { "type": "tiles", "cols": 2, "rows": 2, "order": [3, 2, 1, 0] }
+  ]
+}
+```
+
+### `rateLimit.images`
+
+`rateLimit.images` limits page images only: the reader, its prefetch and its downloads. Covers
+are never limited, and the window is separate from the API limit. When you leave it out, page
+images are not limited.
+
+```json
+{
+  "rateLimit": { "requests": 3, "per": 1, "images": { "requests": 4, "per": 1 } }
 }
 ```
 
