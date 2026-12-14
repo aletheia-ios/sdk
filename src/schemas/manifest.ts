@@ -11,12 +11,9 @@ import {
   supersededSlug,
   templatedURL,
 } from "./scalars";
+import { Setting, SortOption } from "./settings";
 
-/** Validates one `SortOption`. Also the shape of a select setting's options. */
-export const SortOption = z.strictObject({
-  id: z.string().min(1).meta({ description: "What the script receives as `query.sort`." }),
-  name: z.string().min(1).meta({ description: "What the reader sees." }),
-});
+export { Setting, SortOption } from "./settings";
 
 /** Validates the manifest's `sort`, requiring `default` to name one of its options. */
 export const Sort = z
@@ -56,47 +53,6 @@ export const Preset = z
     path: ["route"],
   })
   .meta({ id: "Preset", description: "One tile on the source's home screen." });
-
-/** The fields every setting type shares. */
-const settingFields = {
-  id: z
-    .string()
-    .min(1)
-    .meta({ description: "Key in ctx.settings, and the name usable as ${id} in URL fields." }),
-  name: z.string().min(1).meta({ description: "Label the reader sees." }),
-};
-
-/** Validates one `Setting`, one of the four types by `type`. */
-export const Setting = z
-  .discriminatedUnion("type", [
-    z.strictObject({
-      type: z.literal("text"),
-      ...settingFields,
-      placeholder: z.string().optional(),
-      optional: z.boolean().optional(),
-    }),
-    z.strictObject({
-      type: z.literal("secret"),
-      ...settingFields,
-      optional: z.boolean().optional(),
-    }),
-    z.strictObject({
-      type: z.literal("toggle"),
-      ...settingFields,
-      default: z.boolean().optional(),
-    }),
-    z.strictObject({
-      type: z.literal("select"),
-      ...settingFields,
-      options: z.array(SortOption).min(1),
-      default: z.string().optional(),
-    }),
-  ])
-  .meta({
-    id: "Setting",
-    description:
-      'A value the reader types. "secret" is stored in the Keychain; the rest on the source row. A required one left empty disables the source.',
-  });
 
 /** Validates a `RateLimit`. */
 export const RateLimit = z
