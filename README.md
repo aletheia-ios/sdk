@@ -23,6 +23,7 @@ responses.
   - [`utils`](#aletheia-iossdkutils)
   - [`schemas` and `json-schema`](#aletheia-iossdkschemas-and-json-schema)
 - [A package](#a-package)
+- [Settings](#settings)
 - [The runtime](#the-runtime)
 - [Development](#development)
 - [Related](#related)
@@ -213,6 +214,38 @@ Five files, zipped as `<slug>-v<version>.althsource` by `@aletheia-ios/tools`:
 
 Only `main.js` runs. The Sources screen, filter sheets and preset grids render from the JSON
 alone.
+
+## Settings
+
+Settings are declared in `source.json` under `settings`. The app shows them in the source's
+options and passes their current values as `ctx.settings`, keyed by `id`.
+
+| type | Reader sees | `ctx.settings` value |
+|---|---|---|
+| `text` | a text field | string |
+| `secret` | a text field stored in the Keychain | string |
+| `toggle` | a switch | boolean |
+| `select` | one option from a list | the option id as a string |
+| `multiSelect` | a checklist | a `string[]` of picked option ids, in declared order |
+
+A multiSelect may set `default`, `min` and `max`, and an optional `description` shown under
+the checklist. Its id cannot be used as a `${placeholder}`.
+
+```json
+{
+  "type": "multiSelect",
+  "id": "excludeGenres",
+  "name": "Exclude genres",
+  "options": [
+    { "id": "action", "name": "Action" },
+    { "id": "horror", "name": "Horror" },
+    { "id": "romance", "name": "Romance" }
+  ],
+  "default": [],
+  "max": 2,
+  "description": "Series in these genres are hidden from browse and search."
+}
+```
 
 ## The runtime
 
