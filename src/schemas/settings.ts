@@ -8,10 +8,10 @@ export const SortOption = z.strictObject({
 
 /** The fields every setting type shares. */
 const settingFields = {
-  id: z
-    .string()
-    .min(1)
-    .meta({ description: "Key in ctx.settings, and the name usable as ${id} in URL fields." }),
+  id: z.string().min(1).meta({
+    description:
+      "Key in ctx.settings; usable as ${id} in URL and header fields, except a multiSelect's.",
+  }),
   name: z.string().min(1).meta({ description: "Label the reader sees." }),
 };
 
