@@ -86,10 +86,8 @@ test("an unknown step type fails the union at its index", () => {
   const result = Recipe.safeParse(recipe);
 
   // assert
-  expect(result.success).toBe(false);
-  expect(result.error?.issues.map((issue) => ({ path: issue.path, code: issue.code }))).toEqual([
-    { path: [0, "type"], code: "invalid_union" },
-  ]);
+  expect(paths(result)).toEqual(["0.type"]);
+  expect(messages(result)).toEqual(["type must be xor, decrypt or tiles"]);
 });
 
 test("a tiles step that is not last fails", () => {

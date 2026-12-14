@@ -92,7 +92,9 @@ export const TilesStep = z
   });
 
 /** One step of a recipe: `xor`, `decrypt` or `tiles`, by `type`. */
-export const RecipeStep = z.discriminatedUnion("type", [XorStep, DecryptStep, TilesStep]);
+export const RecipeStep = z.discriminatedUnion("type", [XorStep, DecryptStep, TilesStep], {
+  error: "type must be xor, decrypt or tiles",
+});
 
 function checkDecryptKey(
   step: z.infer<typeof DecryptStep>,
