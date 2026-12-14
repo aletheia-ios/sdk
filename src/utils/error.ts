@@ -14,8 +14,17 @@
  *   help and only a newer version can. A signing key the site rotated, a scheme it
  *   replaced. The app shows "Source Needs Updating" and does not offer a retry. Every
  *   other code describes something the site did; this one is about the package.
+ * - `loginRequired` - the site answered "log in to read" instead of the page. Only
+ *   meaningful in a package whose `auth.json` sets `wall: "login"`. The app shows Log In,
+ *   and once the reader has logged in it runs the call again.
  */
-export type SourceErrorCode = "noPages" | "notFound" | "badResponse" | "parse" | "outdated";
+export type SourceErrorCode =
+  | "noPages"
+  | "notFound"
+  | "badResponse"
+  | "parse"
+  | "outdated"
+  | "loginRequired";
 
 /** What a `SourceError` may carry besides its code and message. */
 export interface SourceErrorOptions {
