@@ -34,8 +34,9 @@ export const SearchQuery = z
 /** Validates the `Context` passed as the last argument of every call. */
 export const Context = z
   .object({
-    settings: z.record(z.string(), z.union([z.string(), z.boolean()])).meta({
-      description: "Current values of the settings declared in source.json, by id.",
+    settings: z.record(z.string(), z.union([z.string(), z.boolean(), z.array(z.string())])).meta({
+      description:
+        "Current values of the settings declared in source.json, by id: a string for text, secret and select, a boolean for toggle, a string[] of option ids for multiSelect.",
     }),
   })
   .meta({ description: "Passed as the last argument of every call." });
