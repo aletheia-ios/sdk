@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 
 const ZOD_IMPORT = /from\s+["']zod["']/;
 const HOSTS_DESCRIPTION = /only hosts/i;
+const CHECKLIST_DESCRIPTION = /checklist/i;
 
 function published(subpath: string): Promise<string> {
   return readFile(new URL(import.meta.resolve(`@aletheia-ios/sdk/${subpath}`)), "utf8");
@@ -43,4 +44,21 @@ test("json schemas are emitted with field descriptions", async () => {
   // assert
   expect(schema.$ref).toBe("#/$defs/SourceManifest");
   expect(schema.$defs.SourceManifest.properties.hosts.description).toMatch(HOSTS_DESCRIPTION);
+});
+
+test("the emitted Setting describes multiSelect", async () => {
+  // arrange
+  const subpath = "json-schema/source.json";
+
+  // act
+  const schema = JSON.parse(await published(subpath));
+  const member = schema.$defs.Setting.oneOf.find(
+    (arm: { properties?: { type?: { const?: string } } }) =>
+      arm.properties?.type?.const === "multiSelect",
+  );
+
+  // assert
+  expect(member).toBeDefined();
+  expect(member.properties.default.type).toBe("array");
+  expect(member.properties.description.description).toMatch(CHECKLIST_DESCRIPTION);
 });
