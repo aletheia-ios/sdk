@@ -201,6 +201,44 @@ test("a header placeholder must name a declared setting", () => {
   ]);
 });
 
+test("a rate limit may name a separate window for page images", () => {
+  // arrange
+  const rateLimit = { requests: 3, per: 1, images: { requests: 4, per: 2 } };
+  const manifest = { ...MANIFEST, rateLimit };
+
+  // act
+  const result = SourceManifest.safeParse(manifest);
+
+  // assert
+  expect(result.success).toBe(true);
+  expect(result.data?.rateLimit).toEqual(rateLimit);
+});
+
+test("a rate limit stays strict, at the top level and inside images", () => {
+  // arrange
+  const unknownImageKey = {
+    ...MANIFEST,
+    rateLimit: { requests: 3, per: 1, images: { requests: 4, per: 2, burst: 1 } },
+  };
+  const unknownKey = { ...MANIFEST, rateLimit: { requests: 3, per: 1, burst: 1 } };
+  const zeroImages = {
+    ...MANIFEST,
+    rateLimit: { requests: 3, per: 1, images: { requests: 0, per: 1 } },
+  };
+
+  // act
+  const results = [unknownImageKey, unknownKey, zeroImages].map((manifest) =>
+    SourceManifest.safeParse(manifest),
+  );
+
+  // assert
+  expect(results.map(paths)).toEqual([
+    ["rateLimit.images"],
+    ["rateLimit"],
+    ["rateLimit.images.requests"],
+  ]);
+});
+
 test("a secret setting reaches api and ping headers only", () => {
   // arrange
   const value = { authorization: "Bearer ${token}" };

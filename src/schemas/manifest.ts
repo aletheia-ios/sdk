@@ -54,13 +54,18 @@ export const Preset = z
   })
   .meta({ id: "Preset", description: "One tile on the source's home screen." });
 
+const RequestWindow = z.strictObject({
+  requests: z.int().positive(),
+  per: z.number().positive().meta({ description: "Seconds." }),
+});
+
 /** Validates a `RateLimit`. */
-export const RateLimit = z
-  .strictObject({
-    requests: z.int().positive(),
-    per: z.number().positive().meta({ description: "Seconds." }),
-  })
-  .meta({ id: "RateLimit", description: "Applied by the host on top of its per-host cap." });
+export const RateLimit = RequestWindow.extend({
+  images: RequestWindow.optional().meta({
+    description:
+      "Page images only: the reader, its prefetch and downloads. Covers are never limited. When absent, page images are not limited.",
+  }),
+}).meta({ id: "RateLimit", description: "Applied by the host on top of its per-host cap." });
 
 /** One kind's headers: names are RFC 7230 tokens, values may use `${settingId}` placeholders. */
 const HeaderMap = z.record(headerName, z.string());
