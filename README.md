@@ -261,10 +261,10 @@ rate limit of its own for page images.
 
 ### Per-image headers
 
-A `PageURL` from `content` may carry `headers`, and so may a cover object (`{ "url", "headers" }`).
-They are sent with that image only, over the manifest's headers for its kind and under the
-captured login. Values are literal: a `${settingId}` placeholder is not filled in for an image.
-A cover may still be a plain URL string.
+A `PageURL` from `content` may carry `headers` and a `recipe`, and so may a cover object
+(`{ "url", "headers", "recipe" }`). Headers are sent with that image only, over the manifest's
+headers for its kind and under the captured login. Values are literal: the schema rejects a
+`${settingId}` placeholder in an image header. A cover may still be a plain URL string.
 
 ```json
 {
@@ -278,8 +278,9 @@ A cover may still be a plain URL string.
 
 Some sites scramble or encrypt their images. A recipe tells the app how to restore one: a list of
 steps it runs on the image's bytes, in order, before it shows or stores the image. Byte steps
-(`xor`, `decrypt`) come first, and at most one `tiles` step comes last. A step the app does not know fails the whole chapter (or, on a cover, the series) rather
-than show it scrambled.
+(`xor`, `decrypt`) come first, and at most one `tiles` step comes last. A step the app does not
+know fails the call that returned it (a chapter's pages, or a search or details result with
+such a cover) rather than showing scrambled images.
 
 | Step | Fields | What it does |
 |---|---|---|
