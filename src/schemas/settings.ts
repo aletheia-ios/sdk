@@ -1,8 +1,14 @@
 import { z } from "zod";
 
-/** Validates one `SortOption`. Also the shape of a select setting's options. */
+/** Validates one `SortOption`. */
 export const SortOption = z.strictObject({
   id: z.string().min(1).meta({ description: "What the script receives as `query.sort`." }),
+  name: z.string().min(1).meta({ description: "What the reader sees." }),
+});
+
+/** Validates one option of a select or multiSelect setting. */
+const SettingOption = z.strictObject({
+  id: z.string().min(1).meta({ description: "What ctx.settings holds when picked." }),
   name: z.string().min(1).meta({ description: "What the reader sees." }),
 });
 
@@ -18,7 +24,7 @@ const settingFields = {
 const multiSelectShape = z.strictObject({
   type: z.literal("multiSelect"),
   ...settingFields,
-  options: z.array(SortOption).min(1),
+  options: z.array(SettingOption).min(1),
   default: z.array(z.string().min(1)).optional().meta({
     description: "Option ids picked until the reader changes them. Missing means none.",
   }),
@@ -125,7 +131,7 @@ export const Setting = z
     z.strictObject({
       type: z.literal("select"),
       ...settingFields,
-      options: z.array(SortOption).min(1),
+      options: z.array(SettingOption).min(1),
       default: z.string().optional(),
     }),
     multiSelectShape.superRefine((setting, ctx) => {
