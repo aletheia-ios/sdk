@@ -278,8 +278,8 @@ A cover may still be a plain URL string.
 
 Some sites scramble or encrypt their images. A recipe tells the app how to restore one: a list of
 steps it runs on the image's bytes, in order, before it shows or stores the image. Byte steps
-(`xor`, `decrypt`) come first, and at most one `tiles` step comes last. The app rejects a page
-with a step it does not know rather than show it scrambled.
+(`xor`, `decrypt`) come first, and at most one `tiles` step comes last. A step the app does not know fails the whole chapter (or, on a cover, the series) rather
+than show it scrambled.
 
 | Step | Fields | What it does |
 |---|---|---|
