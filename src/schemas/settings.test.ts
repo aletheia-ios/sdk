@@ -219,14 +219,31 @@ test("a multiSelect id cannot be a placeholder", () => {
     baseURL: "https://example.com/${genres}",
   };
   const inHeader = withHeaders({ api: { "x-genres": "${genres}" } }, [MULTI]);
+  const inHost = {
+    ...MANIFEST,
+    settings: [...MANIFEST.settings, MULTI],
+    hosts: ["${serverURL}", "${genres}"],
+  };
+  const inPing = {
+    ...MANIFEST,
+    settings: [...MANIFEST.settings, MULTI],
+    pingURL: "https://example.com/${genres}",
+  };
 
   // act
   const base = SourceManifest.safeParse(inBaseURL);
+  const host = SourceManifest.safeParse(inHost);
+  const ping = SourceManifest.safeParse(inPing);
 
   // assert
   expect(paths(base)).toEqual(["baseURL"]);
   expect(base.error?.issues[0]?.message).toContain("multiSelect");
   expect(paths(inHeader)).toEqual(["headers.api.x-genres"]);
+  expect(inHeader.error?.issues[0]?.message).toContain("multiSelect");
+  expect(paths(host)).toEqual(["hosts.1"]);
+  expect(host.error?.issues[0]?.message).toContain("multiSelect");
+  expect(paths(ping)).toEqual(["pingURL"]);
+  expect(ping.error?.issues[0]?.message).toContain("multiSelect");
 });
 
 test("Context accepts strings, booleans and string arrays", () => {
