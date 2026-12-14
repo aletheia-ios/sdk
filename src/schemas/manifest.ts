@@ -188,9 +188,14 @@ function checkHeaders(manifest: ManifestShape, ctx: z.RefinementCtx): void {
   }
 }
 
-/** Every `${id}` in a URL or header field must name a declared setting. */
+/** Every `${id}` in a URL or header field must name a declared setting that is not a multiSelect. */
 function checkPlaceholders(manifest: ManifestShape, ctx: z.RefinementCtx): void {
   const settingIds = new Set((manifest.settings ?? []).map((entry) => entry.id));
+  const listIds = new Set(
+    (manifest.settings ?? [])
+      .filter((entry) => entry.type === "multiSelect")
+      .map((entry) => entry.id),
+  );
   const templated: [string[], string | undefined][] = [
     [["baseURL"], manifest.baseURL],
     [["pingURL"], manifest.pingURL],
@@ -209,6 +214,13 @@ function checkPlaceholders(manifest: ManifestShape, ctx: z.RefinementCtx): void 
           path,
         });
       }
+      if (id !== undefined && listIds.has(id)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `"\${${id}}" is a multiSelect setting; its value is a list and cannot fill a URL or header`,
+          path,
+        });
+      }
     }
   }
 }
@@ -217,7 +229,8 @@ function checkPlaceholders(manifest: ManifestShape, ctx: z.RefinementCtx): void 
  * Validates `source.json`.
  *
  * Beyond the field shapes: preset ids are unique, a preset's sort names a declared sort
- * option, and every `${placeholder}` in a URL or header field names a declared setting.
+ * option, and every `${placeholder}` in a URL or header field names a declared setting, and that
+ * setting is not a multiSelect.
  */
 export const SourceManifest = manifestShape
   .superRefine((manifest, ctx) => {
