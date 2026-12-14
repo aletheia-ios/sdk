@@ -1,9 +1,6 @@
 import { expect, test } from "vitest";
+import { paths } from "../../test/issues";
 import { PageURL, SeriesDetail, SeriesStub, searchPage } from "./series";
-
-function paths(result: { error?: { issues: { path: PropertyKey[] }[] } }): string[] {
-  return (result.error?.issues ?? []).map((issue) => issue.path.join("."));
-}
 
 const REFERER = "Referer";
 

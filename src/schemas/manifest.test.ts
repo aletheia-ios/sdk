@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { paths } from "../../test/issues";
 import { SourceManifest } from "./manifest";
 
 const MANIFEST = {
@@ -16,10 +17,6 @@ const MANIFEST = {
   presets: [{ id: "recent", name: "Recent", order: 0, sort: "created,desc" }],
   settings: [{ type: "text", id: "serverURL", name: "Server address" }],
 };
-
-function paths(result: { error?: { issues: { path: PropertyKey[] }[] } }): string[] {
-  return (result.error?.issues ?? []).map((issue) => issue.path.join("."));
-}
 
 test("a manifest templated over a declared setting parses", () => {
   // arrange

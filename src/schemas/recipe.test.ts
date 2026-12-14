@@ -1,9 +1,6 @@
 import { expect, test } from "vitest";
+import { paths } from "../../test/issues";
 import { Recipe } from "./recipe";
-
-function paths(result: { error?: { issues: { path: PropertyKey[] }[] } }): string[] {
-  return (result.error?.issues ?? []).map((issue) => issue.path.join("."));
-}
 
 function messages(result: { error?: { issues: { message: string }[] } }): string[] {
   return (result.error?.issues ?? []).map((issue) => issue.message);
