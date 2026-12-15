@@ -15,6 +15,18 @@ test("SourceError defaults its message to the code", () => {
   expect(error.status).toBeUndefined();
 });
 
+test("SourceError keeps the loginRequired code", () => {
+  // arrange
+  const code = "loginRequired";
+
+  // act
+  const error = new SourceError(code);
+
+  // assert
+  expect(error.code).toBe("loginRequired");
+  expect(error.message).toBe("loginRequired");
+});
+
 test("SourceError keeps an explicit message and status", () => {
   // arrange
   const code = "badResponse";

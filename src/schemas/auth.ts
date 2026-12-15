@@ -27,7 +27,8 @@ export const AuthSpec = z
     $schema: z.string().optional(),
     requirements: z.array(AuthRequirement).min(1),
     challengeURL: templatedURL.meta({
-      description: "The page the capture loads. Only an HTML route can serve a meta requirement.",
+      description:
+        "The page the capture loads. Only an HTML route can serve a meta requirement. For a login wall it is the site's login page.",
     }),
     userAgent: z
       .string()
@@ -44,6 +45,14 @@ export const AuthSpec = z
       description:
         "Always load challengeURL; never retarget to the request that was refused. For a host whose API is never itself challenged.",
     }),
+    wall: z.enum(["challenge", "login"]).optional().meta({
+      description:
+        "What kind of wall the site puts up. challenge, the default when absent: a bot check the capture solves, possibly hidden. login: the site asks the reader to log in; the source throws loginRequired and the app shows Log In. It needs interactive: true.",
+    }),
+  })
+  .refine((spec) => !(spec.wall === "login" && spec.interactive === false), {
+    message: "a login wall needs interactive: true",
+    path: ["interactive"],
   })
   .meta({
     id: "AuthSpec",

@@ -7,6 +7,7 @@ import { expect, test } from "vitest";
 const ZOD_IMPORT = /from\s+["']zod["']/;
 const HOSTS_DESCRIPTION = /only hosts/i;
 const CHECKLIST_DESCRIPTION = /checklist/i;
+const LOGIN_WALL_DESCRIPTION = /log in/i;
 
 function published(subpath: string): Promise<string> {
   return readFile(new URL(import.meta.resolve(`@aletheia-ios/sdk/${subpath}`)), "utf8");
@@ -61,4 +62,17 @@ test("the emitted Setting describes multiSelect", async () => {
   expect(member).toBeDefined();
   expect(member.properties.default.type).toBe("array");
   expect(member.properties.description.description).toMatch(CHECKLIST_DESCRIPTION);
+});
+
+test("the auth json schema lists the wall", async () => {
+  // arrange
+  const subpath = "json-schema/auth.json";
+
+  // act
+  const schema = JSON.parse(await published(subpath));
+
+  // assert
+  expect(schema.$ref).toBe("#/$defs/AuthSpec");
+  expect(schema.$defs.AuthSpec.properties.wall.enum).toEqual(["challenge", "login"]);
+  expect(schema.$defs.AuthSpec.properties.wall.description).toMatch(LOGIN_WALL_DESCRIPTION);
 });

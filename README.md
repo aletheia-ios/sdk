@@ -147,7 +147,11 @@ const source: Source & Revalidating & Commenting = {
 | `SignedPing` | `pingURL` | a site whose health endpoint needs a signature |
 
 Authentication is not an interface. A package that needs a credential ships an `auth.json`;
-the app captures and applies it, and the source never sees it.
+the app captures and applies it, and the source never sees it. Its `wall` says what the site
+puts up without one: `challenge` (the default) is a bot check the host solves, and `login`
+(needs `interactive: true`) is a site that asks the reader to log in. The host does not detect
+a login wall, so the package throws `loginRequired` itself when the site answers with its
+login page.
 
 ### `@aletheia-ios/sdk/host`
 
@@ -167,7 +171,9 @@ const raw = await request({ url, credentials: "omit" }); // status never throws 
 `request` returns the response as-is; `fetchText` and `fetchJSON` throw `SourceError` outside
 2xx. The host applies the credential, enforces the manifest's `hosts` allowlist and rate limit,
 and handles any challenge before the promise resolves. A challenge sheet the reader taps
-through happens inside that one `await`.
+through happens inside that one `await`. A login wall is not a challenge: the request resolves
+with the login page, and the package throws `loginRequired` from it. The app then shows Log In
+and runs the call again once the reader has logged in.
 
 ### `@aletheia-ios/sdk/utils`
 
@@ -177,7 +183,7 @@ through happens inside that one `await`.
 | `utf8Encode`, `utf8Decode`, `base64Encode`, `base64Decode`, `hexEncode`, `hexDecode` | byte codecs, for signers and decoders |
 | `encodeComponent`, `queryString`, `withQuery`, `formBody`, `FORM_CONTENT_TYPE` | RFC 3986 strict query and form encoding, order preserved |
 | `allowsAdult` | whether the reader opened the adult gate |
-| `SourceError` | the failures the app understands: `noPages`, `notFound`, `badResponse`, `parse` |
+| `SourceError` | the failures the app understands: `noPages`, `notFound`, `badResponse`, `parse`, `outdated`, `loginRequired` |
 
 Every export has JSDoc with the reasoning and, where it applies, a link to the spec it
 implements.
