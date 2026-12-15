@@ -1,13 +1,40 @@
 import { z } from "zod";
 import { Classification, LanguageCode, Publication } from "./enums";
-import { epochMs } from "./scalars";
+import { Recipe } from "./recipe";
+import { epochMs, headerName } from "./scalars";
+
+const ImageHeaders = z
+  .record(
+    headerName,
+    z.string().refine((value) => !value.includes("${"), {
+      error: "image headers are literal; ${settingId} works only in the manifest's headers",
+    }),
+  )
+  .meta({
+    description:
+      "Sent with this image only: over the manifest's headers for its kind, under the captured login. Literal values, with no ${settingId} placeholders.",
+  });
+
+/** A cover that needs its own headers or a recipe. */
+export const CoverURL = z
+  .strictObject({
+    url: z.url(),
+    headers: ImageHeaders.optional(),
+    recipe: Recipe.optional(),
+  })
+  .meta({
+    description:
+      "A cover that needs its own headers or a recipe. A plain URL string means the same as { url }.",
+  });
+
+const Cover = z.union([z.url(), CoverURL]);
 
 /** Validates a `SeriesStub` returned by `search`. */
 export const SeriesStub = z
   .object({
     slug: z.string().min(1),
     title: z.string(),
-    cover: z.url().nullable(),
+    cover: Cover.nullable(),
     adult: z.boolean().meta({
       description:
         "A claim, not a guess: true only when the source knows, false only when it can guarantee.",
@@ -27,7 +54,7 @@ export const SeriesDetail = z
     url: z.url(),
     classification: Classification,
     publication: Publication,
-    covers: z.array(z.url()).meta({ description: "Best first. Every one may be fetched to disk." }),
+    covers: z.array(Cover).meta({ description: "Best first. Every one may be fetched to disk." }),
     tags: z.array(z.string()),
     authors: z.array(z.string()),
   })
@@ -73,6 +100,8 @@ export const PageURL = z
       description:
         "Opaque. Stored with the page and handed back untouched to any later per-page call.",
     }),
+    headers: ImageHeaders.optional(),
+    recipe: Recipe.optional(),
   })
   .meta({
     description:

@@ -5,4 +5,5 @@ export * from "./filters";
 export * from "./list";
 export * from "./manifest";
 export * from "./query";
+export * from "./recipe";
 export * from "./series";

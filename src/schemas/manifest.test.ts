@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { paths } from "../../test/issues";
 import { SourceManifest } from "./manifest";
 
 const MANIFEST = {
@@ -16,10 +17,6 @@ const MANIFEST = {
   presets: [{ id: "recent", name: "Recent", order: 0, sort: "created,desc" }],
   settings: [{ type: "text", id: "serverURL", name: "Server address" }],
 };
-
-function paths(result: { error?: { issues: { path: PropertyKey[] }[] } }): string[] {
-  return (result.error?.issues ?? []).map((issue) => issue.path.join("."));
-}
 
 test("a manifest templated over a declared setting parses", () => {
   // arrange
@@ -198,6 +195,44 @@ test("a header placeholder must name a declared setting", () => {
   expect(results.map((result) => result.success)).toEqual([true, false]);
   expect(paths(undeclared as { error?: { issues: { path: PropertyKey[] }[] } })).toEqual([
     "headers.pages.referer",
+  ]);
+});
+
+test("a rate limit may name a separate window for page images", () => {
+  // arrange
+  const rateLimit = { requests: 3, per: 1, images: { requests: 4, per: 2 } };
+  const manifest = { ...MANIFEST, rateLimit };
+
+  // act
+  const result = SourceManifest.safeParse(manifest);
+
+  // assert
+  expect(result.success).toBe(true);
+  expect(result.data?.rateLimit).toEqual(rateLimit);
+});
+
+test("a rate limit stays strict, at the top level and inside images", () => {
+  // arrange
+  const unknownImageKey = {
+    ...MANIFEST,
+    rateLimit: { requests: 3, per: 1, images: { requests: 4, per: 2, burst: 1 } },
+  };
+  const unknownKey = { ...MANIFEST, rateLimit: { requests: 3, per: 1, burst: 1 } };
+  const zeroImages = {
+    ...MANIFEST,
+    rateLimit: { requests: 3, per: 1, images: { requests: 0, per: 1 } },
+  };
+
+  // act
+  const results = [unknownImageKey, unknownKey, zeroImages].map((manifest) =>
+    SourceManifest.safeParse(manifest),
+  );
+
+  // assert
+  expect(results.map(paths)).toEqual([
+    ["rateLimit.images"],
+    ["rateLimit"],
+    ["rateLimit.images.requests"],
   ]);
 });
 

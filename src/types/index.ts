@@ -46,6 +46,15 @@ export type PageSize = z.infer<typeof S.PageSize>;
 /** One page of one chapter. The reader fetches the URL; the source never sees the bytes. */
 export type PageURL = z.infer<typeof S.PageURL>;
 
+/** The steps the app runs on an image's bytes, in order. */
+export type Recipe = z.infer<typeof S.Recipe>;
+
+/** One step of a recipe: `xor`, `decrypt` or `tiles`. */
+export type RecipeStep = z.infer<typeof S.RecipeStep>;
+
+/** A cover that needs its own headers or a recipe. */
+export type CoverURL = z.infer<typeof S.CoverURL>;
+
 /** Answer to "did anything change since I stored N chapters?". */
 export type ChapterRevalidation = z.infer<typeof S.ChapterRevalidation>;
 

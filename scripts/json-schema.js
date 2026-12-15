@@ -1,5 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { AuthSpec, Filters, Index, SourceManifest } from "@aletheia-ios/sdk/schemas";
+import { AuthSpec, Filters, Index, PageURL, SourceManifest } from "@aletheia-ios/sdk/schemas";
 import { z } from "zod";
 
 const out = new URL("../dist/json-schema/", import.meta.url);
@@ -10,6 +10,7 @@ const files = {
   "filters.json": Filters,
   "auth.json": AuthSpec,
   "index.json": Index,
+  "page.json": PageURL,
 };
 
 await Promise.all(
