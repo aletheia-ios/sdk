@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ContentRating, LanguageCode } from "./enums";
 import { FilterSelection } from "./query";
 import {
+  builtinPlaceholders,
   contractVersion,
   headerName,
   host,
@@ -110,9 +111,13 @@ const manifestShape = z.strictObject({
   pingURL: templatedURL.optional().meta({
     description: "Health check target. Defaults to baseURL; a `pingURL()` export overrides both.",
   }),
+  mirrors: z.array(templatedURL).optional().meta({
+    description:
+      "Other base URLs that serve the same site with the same ids, best first. Their hosts count as declared hosts. The app moves to one when baseURL redirects elsewhere or stops answering, or when the reader picks one; scripts read the active one as ctx.baseURL.",
+  }),
   hosts: z.array(host).meta({
     description:
-      "The only hosts the script may fetch. Empty is legal for an offline fixture source.",
+      "The only hosts the script may fetch, besides the hosts of baseURL's mirrors. Empty is legal for an offline fixture source.",
   }),
   headers: Headers.optional(),
   rateLimit: RateLimit.optional(),
@@ -193,40 +198,85 @@ function checkHeaders(manifest: ManifestShape, ctx: z.RefinementCtx): void {
   }
 }
 
-/** Every `${id}` in a URL or header field must name a declared setting that is not a multiSelect. */
-function checkPlaceholders(manifest: ManifestShape, ctx: z.RefinementCtx): void {
-  const settingIds = new Set((manifest.settings ?? []).map((entry) => entry.id));
-  const listIds = new Set(
-    (manifest.settings ?? [])
-      .filter((entry) => entry.type === "multiSelect")
-      .map((entry) => entry.id),
-  );
-  const templated: [string[], string | undefined][] = [
-    [["baseURL"], manifest.baseURL],
-    [["pingURL"], manifest.pingURL],
-    ...manifest.hosts.map((value, index): [string[], string] => [["hosts", String(index)], value]),
-    ...headerEntries(manifest).map(([kind, name, value]): [string[], string] => [
+/** Every URL and header field that may hold a placeholder, and whether it follows the base URL. */
+function templatedFields(manifest: ManifestShape): [string[], string | undefined, boolean][] {
+  const indexed = (field: string, values: string[]): [string[], string, boolean][] =>
+    values.map((value, index) => [[field, String(index)], value, false]);
+
+  return [
+    [["baseURL"], manifest.baseURL, false],
+    [["pingURL"], manifest.pingURL, true],
+    ...indexed("mirrors", manifest.mirrors ?? []),
+    ...indexed("hosts", manifest.hosts),
+    ...headerEntries(manifest).map(([kind, name, value]): [string[], string, boolean] => [
       ["headers", kind, name],
       value,
+      true,
     ]),
   ];
-  for (const [path, value] of templated) {
+}
+
+/** Why a placeholder cannot stand where it is, or `undefined` when it can. */
+function placeholderProblem(
+  id: string,
+  followsBase: boolean,
+  settings: ManifestShape["settings"],
+): string | undefined {
+  if (builtinPlaceholders.has(id)) {
+    return followsBase
+      ? undefined
+      : `"\${${id}}" is the active base URL; only headers and pingURL may use it`;
+  }
+  const setting = (settings ?? []).find((entry) => entry.id === id);
+  if (setting === undefined) {
+    return `"\${${id}}" does not name a declared setting`;
+  }
+  if (setting.type === "multiSelect") {
+    return `"\${${id}}" is a multiSelect setting; its value is a list and cannot fill a URL or header`;
+  }
+  return undefined;
+}
+
+/**
+ * Every `${id}` in a URL or header field must name a declared setting that is not a
+ * multiSelect, or a built-in placeholder in a field that follows the active base URL. No
+ * setting may take a built-in's id.
+ */
+function checkPlaceholders(manifest: ManifestShape, ctx: z.RefinementCtx): void {
+  for (const [index, entry] of (manifest.settings ?? []).entries()) {
+    if (builtinPlaceholders.has(entry.id)) {
+      ctx.addIssue({
+        code: "custom",
+        message: `"${entry.id}" is a built-in placeholder; pick another setting id`,
+        path: ["settings", index, "id"],
+      });
+    }
+  }
+  for (const [path, value, followsBase] of templatedFields(manifest)) {
     for (const [, id] of (value ?? "").matchAll(placeholder)) {
-      if (id !== undefined && !settingIds.has(id)) {
-        ctx.addIssue({
-          code: "custom",
-          message: `"\${${id}}" does not name a declared setting`,
-          path,
-        });
-      }
-      if (id !== undefined && listIds.has(id)) {
-        ctx.addIssue({
-          code: "custom",
-          message: `"\${${id}}" is a multiSelect setting; its value is a list and cannot fill a URL or header`,
-          path,
-        });
+      const message = id && placeholderProblem(id, followsBase, manifest.settings);
+      if (message) {
+        ctx.addIssue({ code: "custom", message, path });
       }
     }
+  }
+}
+
+const TRAILING_SLASHES = /\/+$/;
+
+/** A mirror that repeats baseURL or another mirror would fail over to the site that just failed. */
+function checkMirrors(manifest: ManifestShape, ctx: z.RefinementCtx): void {
+  const seen = new Set([manifest.baseURL.replace(TRAILING_SLASHES, "")]);
+  for (const [index, mirror] of (manifest.mirrors ?? []).entries()) {
+    const normalised = mirror.replace(TRAILING_SLASHES, "");
+    if (seen.has(normalised)) {
+      ctx.addIssue({
+        code: "custom",
+        message: `mirror "${mirror}" repeats baseURL or an earlier mirror`,
+        path: ["mirrors", index],
+      });
+    }
+    seen.add(normalised);
   }
 }
 
@@ -234,14 +284,16 @@ function checkPlaceholders(manifest: ManifestShape, ctx: z.RefinementCtx): void 
  * Validates `source.json`.
  *
  * Beyond the field shapes: preset ids are unique, a preset's sort names a declared sort
- * option, and every `${placeholder}` in a URL or header field names a declared setting, and that
- * setting is not a multiSelect.
+ * option, every `${placeholder}` in a URL or header field names a declared setting that is not
+ * a multiSelect or is `${baseURL}` in a header or pingURL, and no mirror repeats baseURL or
+ * another mirror.
  */
 export const SourceManifest = manifestShape
   .superRefine((manifest, ctx) => {
     checkPresets(manifest, ctx);
     checkPlaceholders(manifest, ctx);
     checkHeaders(manifest, ctx);
+    checkMirrors(manifest, ctx);
   })
   .meta({
     id: "SourceManifest",

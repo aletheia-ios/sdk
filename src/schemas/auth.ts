@@ -28,7 +28,7 @@ export const AuthSpec = z
     requirements: z.array(AuthRequirement).min(1),
     challengeURL: templatedURL.meta({
       description:
-        "The page the capture loads. Only an HTML route can serve a meta requirement. For a login wall it is the site's login page.",
+        "The page the capture loads. Only an HTML route can serve a meta requirement. For a login wall it is the site's login page. Start it with ${baseURL} to follow the active mirror.",
     }),
     userAgent: z
       .string()

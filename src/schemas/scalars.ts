@@ -46,6 +46,14 @@ export const epochMs = z.int().meta({ description: "Milliseconds since the Unix 
 /** Matches every `${settingId}` in a manifest field, capturing the id. Global; reset before reuse. */
 export const placeholder = /\$\{([A-Za-z][A-Za-z0-9_]*)\}/g;
 
+/**
+ * Placeholders the host fills itself rather than from a setting.
+ *
+ * `${baseURL}` is the active base URL: `baseURL`, or the mirror the reader picked or the app
+ * failed over to. Headers, `pingURL` and `challengeURL` use it to follow the active mirror.
+ */
+export const builtinPlaceholders: ReadonlySet<string> = new Set(["baseURL"]);
+
 /** A manifest URL field: an absolute URL, or a string that starts with a settings placeholder. */
 export const templatedURL = z
   .union([z.url(), z.string().regex(/^\$\{[A-Za-z][A-Za-z0-9_]*\}/)])

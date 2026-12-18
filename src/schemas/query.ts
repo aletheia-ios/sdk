@@ -38,6 +38,10 @@ export const Context = z
       description:
         "Current values of the settings declared in source.json, by id: a string for text, secret and select, a boolean for toggle, a string[] of option ids for multiSelect.",
     }),
+    baseURL: z.url().optional().meta({
+      description:
+        "The active base URL: baseURL with its placeholders filled, or the mirror the reader picked or the app failed over to. Absent on apps older than mirror support, so fall back to the manifest's baseURL.",
+    }),
   })
   .meta({ description: "Passed as the last argument of every call." });
 

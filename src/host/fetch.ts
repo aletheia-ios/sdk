@@ -17,7 +17,9 @@ const SUCCESS = { from: 200, to: 300 };
  * rate limit, and handles any challenge before this resolves. A challenge sheet the reader
  * has to tap through happens inside this one `await`.
  *
- * @throws on a host the manifest does not allow, on cancellation, and on network failure.
+ * @throws on a host the manifest does not allow, including a redirect to one; on a POST the site
+ *   redirects to another host, which the host reports as moved rather than resending the body;
+ *   on cancellation; and on network failure.
  */
 export function request(req: Request): Promise<Response> {
   return host().fetch(req);

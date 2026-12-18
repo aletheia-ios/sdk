@@ -24,6 +24,7 @@ responses.
   - [`schemas` and `json-schema`](#aletheia-iossdkschemas-and-json-schema)
 - [A package](#a-package)
 - [Settings](#settings)
+- [Mirrors](#mirrors)
 - [Page and cover images](#page-and-cover-images)
 - [The runtime](#the-runtime)
 - [Development](#development)
@@ -253,6 +254,38 @@ the checklist. Its id cannot be used as a `${placeholder}`.
   "description": "Series in these genres are hidden from browse and search."
 }
 ```
+
+## Mirrors
+
+Sites move domains. List the other base URLs that serve the same site, with the same ids, in
+`mirrors`, best first. `baseURL` stays the primary.
+
+```json
+{
+  "baseURL": "https://example.net",
+  "mirrors": ["https://example.com"],
+  "pingURL": "${baseURL}/robots.txt",
+  "hosts": ["example.net"],
+  "headers": { "pages": { "Referer": "${baseURL}", "Origin": "${baseURL}" } }
+}
+```
+
+- A mirror's host counts as a declared host, so `hosts` does not need to repeat it.
+- The reader can pick a mirror in the source's options. When the active one redirects to another
+  host or stops answering, the app moves to the next mirror and tells the reader, unless they
+  picked it themselves.
+- `${baseURL}` is the active base URL. Use it in headers, `pingURL` and `auth.json`'s
+  `challengeURL` so they follow the mirror. It cannot fill `baseURL`, `mirrors` or `hosts`, and
+  no setting may use `baseURL` as its id.
+- Scripts read the active base URL as `ctx.baseURL`. Build every URL from it, never from a
+  hard-coded domain. Apps older than mirror support leave it out, so fall back:
+
+```ts
+const base = (ctx: Context) => ctx.baseURL ?? manifest.baseURL;
+```
+
+A redirect to a host the package does not declare is refused. A POST the site redirects to
+another host fails as moved, rather than arriving as a GET without its body.
 
 ## Page and cover images
 
