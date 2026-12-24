@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "vitest";
 import type { Request, Response } from "@/types";
 import { SourceError } from "@/utils/error";
 import type { Host } from "./bridge";
-import { fetchJSON, fetchText, request } from "./fetch";
+import { fetchBytes, fetchJSON, fetchText, request } from "./fetch";
 
 const globals = globalThis as { __host?: Host | undefined };
 
@@ -75,4 +75,86 @@ test("fetchJSON throws parse with the underlying error as cause", async () => {
 
   // assert
   await expect(act).rejects.toMatchObject({ code: "parse", cause: expect.any(SyntaxError) });
+});
+
+function respondWith(answer: (req: Request) => Response): Request[] {
+  const seen: Request[] = [];
+  globals.__host = {
+    fetch: (req: Request): Promise<Response> => {
+      seen.push(req);
+      return Promise.resolve(answer(req));
+    },
+    html: {} as Host["html"],
+  };
+  return seen;
+}
+
+test("fetchBytes asks for bytes and returns them on 2xx", async () => {
+  // arrange
+  const body = Uint8Array.of(0, 128, 255);
+  const seen = respondWith((req) => ({
+    status: 200,
+    headers: {},
+    url: req.url,
+    text: "",
+    bytes: body,
+  }));
+
+  // act
+  const bytes = await fetchBytes({ url: "https://x/bin", headers: { accept: "*/*" } });
+
+  // assert
+  expect(bytes).toBe(body);
+  expect(seen).toEqual([
+    { url: "https://x/bin", headers: { accept: "*/*" }, responseType: "bytes" },
+  ]);
+});
+
+test("fetchBytes returns an empty body as empty bytes", async () => {
+  // arrange
+  respondWith((req) => ({
+    status: 204,
+    headers: {},
+    url: req.url,
+    text: "",
+    bytes: new Uint8Array(),
+  }));
+
+  // act
+  const bytes = await fetchBytes({ url: "https://x/empty" });
+
+  // assert
+  expect(bytes).toEqual(new Uint8Array());
+});
+
+test("fetchBytes throws badResponse with the status outside 2xx", async () => {
+  // arrange
+  respondWith((req) => ({
+    status: 403,
+    headers: {},
+    url: req.url,
+    text: "",
+    bytes: new Uint8Array(),
+  }));
+
+  // act
+  const act = fetchBytes({ url: "https://x/bad" });
+
+  // assert
+  await expect(act).rejects.toMatchObject({ code: "badResponse", status: 403 });
+});
+
+test("fetchBytes throws unsupported when the host answers with text alone", async () => {
+  // arrange - an app older than 1.11.0 ignores responseType
+  respond(200, "decoded as text");
+
+  // act
+  const act = fetchBytes({ url: "https://x/bin" });
+
+  // assert
+  await expect(act).rejects.toMatchObject({
+    name: "SourceError",
+    code: "unsupported",
+    message: "needs Aletheia 1.11.0 or newer",
+  });
 });

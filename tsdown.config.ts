@@ -6,6 +6,7 @@ export default defineConfig({
     schemas: "src/schemas/index.ts",
     host: "src/host/index.ts",
     utils: "src/utils/index.ts",
+    crypto: "src/crypto/index.ts",
   },
   format: "esm",
   // NOTE - neither node nor browser since the consumer runs in bare JavaScriptCore

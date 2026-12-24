@@ -17,3 +17,20 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+
+  # the crypto bundle in macOS's jsc with the globals the app's JSContext lacks deleted;
+  # REQUIRE_JSC turns a missing jsc into a failure, never a skip
+  jsc:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm exec vitest run test/jsc.test.ts
+        env:
+          REQUIRE_JSC: "1"

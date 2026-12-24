@@ -58,8 +58,15 @@ export const Request = z
     credentials: z.enum(["include", "omit"]).optional().meta({
       description: 'Whether the host applies this source\'s credential. Defaults to "include".',
     }),
+    responseType: z.enum(["text", "bytes"]).optional().meta({
+      description:
+        'How the body comes back. "text" (the default) decodes it to `text`; "bytes" hands back the raw body as `bytes` and leaves `text` empty. Needs Aletheia 1.11.0.',
+    }),
   })
-  .meta({ description: "A request description the host performs on the source's behalf." });
+  .meta({
+    id: "Request",
+    description: "A request description the host performs on the source's behalf.",
+  });
 
 /** Validates the `Response` the host hands back. */
 export const Response = z
@@ -67,6 +74,19 @@ export const Response = z
     status: z.int().meta({ description: "Never throws on status; the source decides." }),
     headers: z.record(z.string(), z.string()),
     url: z.string().meta({ description: "Final URL after redirects." }),
-    text: z.string(),
+    text: z
+      .string()
+      .meta({ description: 'The decoded body; empty when the request asked for "bytes".' }),
+    bytes: z
+      .custom<Uint8Array>((value) => value instanceof Uint8Array, "expected a Uint8Array")
+      .optional()
+      .meta({
+        description:
+          'The raw body after transport decoding (gzip, br), present only when the request asked for "bytes". An opaque Uint8Array: it never appears in JSON.',
+      }),
   })
-  .meta({ description: "What the host hands back. Text only; no source reads binary." });
+  .meta({
+    id: "Response",
+    description:
+      'What the host hands back: the body as `text`, or as raw `bytes` when the request asked for "bytes".',
+  });
