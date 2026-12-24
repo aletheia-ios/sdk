@@ -15,7 +15,7 @@ function published(subpath: string): Promise<string> {
 
 test("device-side bundles carry no zod", async () => {
   // arrange
-  const subpaths = ["types", "host", "utils"];
+  const subpaths = ["types", "host", "utils", "crypto"];
 
   // act
   const bundles = await Promise.all(subpaths.map(published));
@@ -87,4 +87,44 @@ test("the page schema documents recipes and per-image headers", async () => {
   // assert
   expect(schema.properties.recipe.description).toMatch(/in order/i);
   expect(schema.properties.headers.description).toMatch(/this image only/i);
+});
+
+test("the crypto bundle is self-contained", async () => {
+  // arrange - noble and fflate are bundled in, so a source never resolves them
+  const subpath = "crypto";
+
+  // act
+  const bundle = await published(subpath);
+
+  // assert
+  expect(bundle).not.toMatch(/^import\s/m);
+});
+
+test("the licences of the bundled code ship beside it", async () => {
+  // arrange
+  const file = new URL("THIRD-PARTY-LICENSES.md", import.meta.resolve("@aletheia-ios/sdk/crypto"));
+
+  // act
+  const notices = await readFile(file, "utf8");
+
+  // assert
+  for (const name of ["@noble/ciphers", "@noble/hashes", "fflate"])
+    expect(notices).toContain(`## ${name} `);
+});
+
+test("the emitted Request and Response schemas describe bytes", async () => {
+  // arrange
+  const [request, response] = await Promise.all(
+    ["json-schema/request.json", "json-schema/response.json"].map(async (s) =>
+      JSON.parse(await published(s)),
+    ),
+  );
+
+  // act
+  const { responseType } = request.$defs.Request.properties;
+  const { bytes } = response.$defs.Response.properties;
+
+  // assert
+  expect(responseType.enum).toEqual(["text", "bytes"]);
+  expect(bytes.description).toMatch(/Uint8Array/);
 });

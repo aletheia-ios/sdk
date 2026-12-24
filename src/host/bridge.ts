@@ -32,7 +32,8 @@ export type ChildNode = { kind: "text"; text: string } | { kind: "element"; hand
 /**
  * The bridge the app installs into a source's JavaScript context before `main.js` runs.
  *
- * Two doors out of the sandbox: the network and an HTML parser. Sources do not call this
+ * The doors out of the sandbox: the network, an HTML parser and, from Aletheia 1.11.0, the
+ * source's own stored state, a server-corrected clock and page evaluation. Sources do not call this
  * directly; the wrappers in `@aletheia-ios/sdk/host` (`fetchJSON`, `parseHTML`, ...) do, so
  * a change to the bridge never reaches a source's own code.
  */
@@ -84,6 +85,62 @@ export interface Host {
     /** Converts an HTML fragment to the Markdown subset the app renders. */
     markdown: (html: string) => string;
   };
+  /**
+   * The source's own key-value state, persisted across launches and namespaced by the
+   * host to the source's slug. Absent before Aletheia 1.11.0.
+   *
+   * Limits: a key is at most 128 UTF-16 units and may be empty, a value at most 65536 UTF-8
+   * bytes, at most 64 live keys (expired ones pruned first; replacing at 64 is allowed).
+   * `set` over a limit, with a non-string key or value, or with a `ttlSeconds` that is not
+   * finite and above 0, throws with code `parse` naming the field.
+   */
+  store?: {
+    /** The stored value, or `null` when absent or expired. Synchronous. */
+    get: (key: string) => string | null;
+    /** Stores a value, expiring after `ttlSeconds` when given; `null` means no expiry. */
+    set: (key: string, value: string, ttlSeconds?: number | null) => void;
+    /** Removes a value; a missing key is not an error. */
+    remove: (key: string) => void;
+  };
+  /**
+   * Whole milliseconds since the epoch, corrected by the skew the host measured from the `Date`
+   * header of the source's `baseURL` host; local time when none is known. Absent before
+   * Aletheia 1.11.0.
+   */
+  now?: () => number;
+  /** Page evaluation in the app's WebKit stack. Absent before Aletheia 1.11.0. */
+  web?: {
+    /**
+     * Loads `target` with `options.inject` as a document-start user script and resolves
+     * with the JSON value of `options.until` once it is truthy, or with `inject`'s awaited
+     * return value when `until` is absent.
+     */
+    evaluate: (target: PageTarget, options: EvaluateOptions) => Promise<unknown>;
+  };
+}
+
+/**
+ * What `evaluatePage` loads: a URL, or HTML the source already has, parsed as if served
+ * from `baseURL` so relative URLs and same-origin rules resolve against it.
+ *
+ * Either way only hosts the manifest declares (its `hosts` and mirrors) may load.
+ */
+export type PageTarget = { url: string } | { html: string; baseURL: string };
+
+/** How `evaluatePage` runs its script and when it answers. */
+export interface EvaluateOptions {
+  /**
+   * The body of an async function the host runs at document start in the page's own world,
+   * main frame only. Top-level declarations are locals; share state through `window`.
+   */
+  inject: string;
+  /**
+   * A JavaScript expression the host polls in the page; the call resolves with its
+   * JSON value once it is truthy. Absent: resolves with `inject`'s awaited return value.
+   */
+  until?: string;
+  /** Milliseconds before the call rejects with `timedOut`. Default 20000, at most 30000. */
+  timeout?: number;
 }
 
 /**

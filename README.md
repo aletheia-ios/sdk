@@ -21,11 +21,13 @@ responses.
   - [`types`](#aletheia-iossdktypes)
   - [`host`](#aletheia-iossdkhost)
   - [`utils`](#aletheia-iossdkutils)
+  - [`crypto`](#aletheia-iossdkcrypto)
   - [`schemas` and `json-schema`](#aletheia-iossdkschemas-and-json-schema)
 - [A package](#a-package)
 - [Settings](#settings)
 - [Mirrors](#mirrors)
 - [Page and cover images](#page-and-cover-images)
+- [Host features and app versions](#host-features-and-app-versions)
 - [The runtime](#the-runtime)
 - [Development](#development)
 - [Related](#related)
@@ -46,10 +48,12 @@ There is no root export. Import the subpath you need:
 | Subpath | Holds | Reaches the device? |
 |---|---|---|
 | `@aletheia-ios/sdk/types` | the contract as TypeScript types: `Source`, the opt-in interfaces, every DTO | no, types only |
-| `@aletheia-ios/sdk/host` | the bridge to the app: `fetchJSON`, `fetchText`, `request`, `parseHTML`, `markdown` | yes, about 0.7 kB |
+| `@aletheia-ios/sdk/host` | the bridge to the app: `fetchJSON`, `fetchText`, `fetchBytes`, `request`, `parseHTML`, `markdown`, `store`, `now`, `evaluatePage` | yes, about 1.2 kB gzipped |
 | `@aletheia-ios/sdk/utils` | date parsers, byte codecs, query encoding, `allowsAdult`, `SourceError` | yes, only what you use |
+| `@aletheia-ios/sdk/crypto` | AES-GCM, AES-CBC, HMAC-SHA256, SHA-256, MD5, inflate | yes, only what you use |
 | `@aletheia-ios/sdk/schemas` | the same contract as Zod schemas, for tooling that validates package files | no, never import this from a source |
-| `@aletheia-ios/sdk/json-schema/*` | JSON Schema for `source.json`, `filters.json`, `auth.json`, `index.json`, `page.json` | no, for your editor |
+| `@aletheia-ios/sdk/json-schema/*` | JSON Schema for `source.json`, `filters.json`, `auth.json`, `index.json`, `page.json`, and the host's `request.json` and `response.json` | no, for your editor |
+| `@aletheia-ios/sdk/test-vectors/*` | `host-v2.json`, the known answers hosts and tools test against | no, for tests |
 
 ## Quick start
 
@@ -168,6 +172,7 @@ const title = doc.first("h1")?.text() ?? "";
 const synopsis = markdown(doc.first(".summary")?.data() ?? "");
 
 const raw = await request({ url, credentials: "omit" }); // status never throws here
+const body = await fetchBytes({ url });                  // Uint8Array, never decoded as text
 ```
 
 `request` returns the response as-is; `fetchText` and `fetchJSON` throw `SourceError` outside
@@ -177,6 +182,48 @@ through happens inside that one `await`. A login wall is not a challenge: the re
 with the login page, and the package throws `loginRequired` from it. The app then shows Log In
 and runs the call again once the reader has logged in.
 
+`fetchBytes` sets `responseType: "bytes"` on the request, and the response carries the raw body
+as `bytes` with `text` empty. Use it for an encrypted or compressed payload: text decoding drops
+bytes that are invalid in the charset, and a decrypt over what is left fails.
+
+From Aletheia 1.11.0 the host also keeps state for the source, tells the site's time, and runs
+scripts in a page:
+
+```ts
+import { evaluatePage, now, store } from "@aletheia-ios/sdk/host";
+
+let keys = store.getJSON<Keys>("keys");                    // null when absent or expired
+if (keys === null) {
+  keys = (await evaluatePage(
+    { url: "https://example.com/" },
+    { inject: "window.__keys = null; /* hook the page's own code */", until: "window.__keys" },
+  )) as Keys;
+  store.setJSON("keys", keys, 6 * 60 * 60);                // ttl in seconds
+}
+const period = Math.floor(now() / 600_000).toString(36);   // the site's clock, not the phone's
+```
+
+- `store` (`get`, `set`, `remove`, `getJSON`, `setJSON`) is synchronous, persisted across
+  launches, private to the source and cleared when it is uninstalled. A key is at most 128
+  UTF-16 units and may be empty, a value at most 65536 UTF-8 bytes, and a source holds at most
+  64 live keys (expired ones are pruned first). `ttlSeconds` is finite and above 0. Over a limit,
+  `set` throws `parse` naming the field. It is not for a reader's credentials: those belong in
+  `auth.json`.
+- `now()` is whole milliseconds since the epoch, corrected by the skew between the device and the
+  `Date` header of the source's `baseURL` host. Use it for anything the site checks against its
+  own clock.
+- `evaluatePage(target, options)` loads `{ url }`, or `{ html, baseURL }` the source already has,
+  in the app's WebKit stack with the source's own website data, so a Cloudflare clearance
+  carries over. `inject` is the body of an async function run at document start in the page's
+  own world, so it can hook the page's globals; share state by assigning to `window`. The call
+  resolves with the JSON value of `until` once it is truthy, or with what `inject` returns when
+  there is no `until`. `timeout` defaults to 20000 ms and is at most 30000. Only declared hosts
+  may load as the page; a timeout rejects `timedOut`, an undeclared host `forbiddenHost`, and an
+  app in the background `pageNotShown`. It is a full page load: cache what it returns.
+
+On an older app each of these throws `SourceError` `unsupported` ("needs Aletheia 1.11.0 or
+newer"). See [Host features and app versions](#host-features-and-app-versions).
+
 ### `@aletheia-ios/sdk/utils`
 
 | Export | Does |
@@ -185,10 +232,37 @@ and runs the call again once the reader has logged in.
 | `utf8Encode`, `utf8Decode`, `base64Encode`, `base64Decode`, `hexEncode`, `hexDecode` | byte codecs, for signers and decoders |
 | `encodeComponent`, `queryString`, `withQuery`, `formBody`, `FORM_CONTENT_TYPE` | RFC 3986 strict query and form encoding, order preserved |
 | `allowsAdult` | whether the reader opened the adult gate |
-| `SourceError` | the failures the app understands: `noPages`, `notFound`, `badResponse`, `parse`, `outdated`, `loginRequired` |
+| `SourceError` | the failures the app understands: `noPages`, `notFound`, `badResponse`, `parse`, `outdated`, `loginRequired`, `unsupported` |
 
 Every export has JSDoc with the reasoning and, where it applies, a link to the spec it
 implements.
+
+### `@aletheia-ios/sdk/crypto`
+
+Pure JavaScript, so it runs in the app's bare JavaScriptCore: no WebCrypto, `atob` or
+`TextEncoder`. It bundles exact versions of [`@noble/ciphers`](https://github.com/paulmillr/noble-ciphers),
+[`@noble/hashes`](https://github.com/paulmillr/noble-hashes) and [`fflate`](https://github.com/101arrowz/fflate),
+and your bundler keeps only what you import. Pair it with the byte codecs in `utils`.
+
+```ts
+import { aesGcmDecrypt, hmacSha256, inflateRaw } from "@aletheia-ios/sdk/crypto";
+import { base64Encode, utf8Decode, utf8Encode } from "@aletheia-ios/sdk/utils";
+
+const mac = base64Encode(hmacSha256(key, utf8Encode(`${period}\n${target}`)), { url: true });
+const body = await fetchBytes({ url });
+const json = JSON.parse(utf8Decode(inflateRaw(aesGcmDecrypt(aesKey, body.subarray(0, 12), body.subarray(12)))));
+```
+
+| Export | Does |
+|---|---|
+| `aesGcmDecrypt(key, iv, data)` | AES-GCM decrypt and authenticate; `data` is ciphertext then the 16-byte tag |
+| `aesCbcDecrypt(key, iv, data)` / `aesCbcEncrypt(key, iv, data)` | AES-CBC with PKCS#7 padding |
+| `hmacSha256(key, message)` | HMAC-SHA256 |
+| `sha256(data)`, `md5(data)` | digests; MD5 only for sites that still use it |
+| `inflateRaw(data)` / `inflate(data)` | raw DEFLATE / zlib-wrapped DEFLATE |
+
+Each one throws on a wrong key length, a bad tag or bad padding. The licences of the bundled code
+are in `dist/THIRD-PARTY-LICENSES.md`.
 
 ### `@aletheia-ios/sdk/schemas` and `json-schema`
 
@@ -373,12 +447,31 @@ images are not limited.
 }
 ```
 
+## Host features and app versions
+
+`HOST_FEATURES` from `@aletheia-ios/sdk/host` says which app version first has each host feature:
+
+| Feature | Covers | Needs Aletheia |
+|---|---|---|
+| `bytes` | `responseType: "bytes"`, `fetchBytes` | 1.11.0 |
+| `store` | `store` | 1.11.0 |
+| `now` | `now` | 1.11.0 |
+| `web` | `evaluatePage` | 1.11.0 |
+
+Set your package's `minAppVersion` to at least the highest version among the features it uses;
+`@aletheia-ios/tools` `check` fails a package that does not. On an older app the wrappers throw
+`SourceError` `unsupported`, which the app shows as "Aletheia Needs Updating".
+
+`@aletheia-ios/sdk/test-vectors/host-v2.json` holds the known answers for these features: byte
+bodies with their SHA-256, the store's limit and expiry cases, and a signing and decryption case
+with made-up keys. The app's tests and `@aletheia-ios/tools`' emulator both run against it.
+
 ## The runtime
 
 Bare JavaScriptCore. No `fetch`, no DOM, no `TextEncoder`, no `atob`, no `URL`, no
 `setTimeout`. This package compiles against `lib: ["es2022"]` alone, so reaching for one of
 those is a type error rather than a crash on a phone. The host installs `console` and one
-object, `__host`, which `host` wraps. Everything else you need is in `utils`.
+object, `__host`, which `host` wraps. Everything else you need is in `utils` and `crypto`.
 
 Rules a source lives by:
 

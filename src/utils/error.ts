@@ -17,6 +17,9 @@
  * - `loginRequired` - the site answered "log in to read" instead of the page. Only
  *   meaningful in a package whose `auth.json` sets `wall: "login"`. The app shows Log In,
  *   and once the reader has logged in it runs the call again.
+ * - `unsupported` - the app is too old for a host feature the package uses. The
+ *   `@aletheia-ios/sdk/host` wrappers throw it with the version needed in the message, and
+ *   the app shows "Aletheia Needs Updating". See `HOST_FEATURES`.
  */
 export type SourceErrorCode =
   | "noPages"
@@ -24,7 +27,8 @@ export type SourceErrorCode =
   | "badResponse"
   | "parse"
   | "outdated"
-  | "loginRequired";
+  | "loginRequired"
+  | "unsupported";
 
 /** What a `SourceError` may carry besides its code and message. */
 export interface SourceErrorOptions {

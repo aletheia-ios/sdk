@@ -28,7 +28,10 @@ export type Context = z.infer<typeof S.Context>;
 /** A request description the host performs on the source's behalf. */
 export type Request = z.infer<typeof S.Request>;
 
-/** What the host hands back: status, headers, final URL and the body as text. */
+/**
+ * What the host hands back: status, headers, final URL and the body, as `text` or, when the
+ * request set `responseType: "bytes"`, as raw `bytes` with `text` empty.
+ */
 export type Response = z.infer<typeof S.Response>;
 
 /** One search result. */

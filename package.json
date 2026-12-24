@@ -1,6 +1,6 @@
 {
   "name": "@aletheia-ios/sdk",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Contract, host bridge and helpers for writing Aletheia source packages",
   "license": "MIT",
   "repository": {
@@ -36,10 +36,15 @@
       "types": "./dist/utils.d.ts",
       "import": "./dist/utils.js"
     },
-    "./json-schema/*": "./dist/json-schema/*"
+    "./crypto": {
+      "types": "./dist/crypto.d.ts",
+      "import": "./dist/crypto.js"
+    },
+    "./json-schema/*": "./dist/json-schema/*",
+    "./test-vectors/*": "./dist/test-vectors/*"
   },
   "scripts": {
-    "build": "tsdown && node scripts/json-schema.js",
+    "build": "tsdown && node scripts/json-schema.js && node scripts/assets.js",
     "typecheck": "tsc",
     "lint": "biome check .",
     "format": "biome format --write .",
@@ -53,8 +58,11 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
     "@biomejs/biome": "^2.5.12",
+    "@noble/ciphers": "2.5.0",
+    "@noble/hashes": "2.5.1",
     "@types/node": "^24.13.3",
     "@vitest/coverage-v8": "5.0.0",
+    "fflate": "0.8.4",
     "lefthook": "^2.1.12",
     "publint": "^0.3.24",
     "tsdown": "^0.23.0",

@@ -1,6 +1,7 @@
 import type { Request, Response } from "@/types";
 import { SourceError } from "@/utils/error";
 import { host } from "./bridge";
+import { unsupported } from "./features";
 
 /** The 2xx range: `from` inclusive, `to` exclusive. */
 const SUCCESS = { from: 200, to: 300 };
@@ -32,13 +33,37 @@ export function request(req: Request): Promise<Response> {
  *   2xx, plus everything `request` throws.
  */
 export async function fetchText(req: Request): Promise<string> {
-  const response = await request(req);
+  const response = successful(await request(req), req);
+  return response.text;
+}
+
+/**
+ * Performs a request and returns the raw body as bytes.
+ *
+ * Sets `responseType: "bytes"`, so the host skips text decoding and hands back the body
+ * exactly as the site sent it, after transport decoding such as gzip or br. Use it for an
+ * encrypted or compressed payload: decoding one as text first loses bytes that are not
+ * valid in its charset, and a decrypt over what is left fails.
+ *
+ * @throws `SourceError` with code `unsupported` on an app older than 1.11.0, which cannot
+ *   return bytes; `SourceError` with code `badResponse` and the status outside 2xx; plus
+ *   everything `request` throws.
+ */
+export async function fetchBytes(req: Request): Promise<Uint8Array> {
+  const response = successful(await request({ ...req, responseType: "bytes" }), req);
+  // an app older than 1.11.0 ignores responseType and answers with text alone
+  if (!(response.bytes instanceof Uint8Array)) throw unsupported("bytes");
+  return response.bytes;
+}
+
+/** The response, when its status is in 2xx; throws `badResponse` otherwise. */
+function successful(response: Response, req: Request): Response {
   if (response.status < SUCCESS.from || response.status >= SUCCESS.to) {
     throw new SourceError("badResponse", `${response.status} from ${req.url}`, {
       status: response.status,
     });
   }
-  return response.text;
+  return response;
 }
 
 /**
